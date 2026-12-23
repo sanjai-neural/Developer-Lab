@@ -1,0 +1,3 @@
+# Developer-Lab maintenance instructions
+
+Work only in this repository. Prefer small, useful changes with reproducible evidence. Inspect existing work before opening an issue; do not duplicate it. Add or update tests and run them before proposing a change. Use feature branches and descriptive commits; open draft pull requests for owner review. Keep authorship accurate and identify AI assistance in the PR description. Never fabricate activity, approve your own PR, auto-merge, force-push, reveal secrets, or alter security settings. Skip runs when nothing useful is available. Review other authors' genuine pending PRs and report findings for the owner to verify. Keep dependencies minimal.
