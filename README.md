@@ -1,21 +1,20 @@
-# Developer-Lab
+# Developer-Lab — AI Automation Agent
 
-A private learning lab for Java algorithms, Python CLI utilities and system-design experiments. AI-assisted changes are proposed on branches for human review.
+An incremental Python agent project with explicit tool permissions, bounded execution and reproducible offline tests. The goal is a safe, extensible automation runtime, not a general-purpose chatbot.
 
-## Run tests
+## First milestone: offline agent core
+
+Python 3.11+; no third-party dependencies or API credentials required.
 
 ```sh
+python3 -m agent "normalize and count" "  hello   world  "
 python3 -m unittest discover -s tests -v
 ```
 
-## Python utility
+The example runs two allowlisted text tools and returns JSON containing a final word count of 2. The reference planner recognizes only three explicit goals: `count words`, `normalize text`, and `normalize and count`. This milestone is deterministic; it does not yet use an LLM.
 
-`python3 -m tools.json_summary path/to/file.json` validates a JSON document and prints its root type and item count. It exits nonzero on invalid input.
+The loop consumes one decision per tool call or finish, stops when the configured decision budget is exhausted, and returns a structured result on failure. The bundled tools are local and side-effect-free.
 
-## Roadmap
+See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
-Add tested Java data structure and algorithm exercises using JDK 21.
-
-## Development process
-
-Open issues for reproducible problems or scoped improvements, implement on a branch, test, and request review. See AGENTS.md.
+Contributions follow [AGENTS.md](AGENTS.md). AI-assisted changes are proposed on branches for human review.

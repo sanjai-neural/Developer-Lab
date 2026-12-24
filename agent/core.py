@@ -1,0 +1,105 @@
+"""Bounded planning and execution of explicitly registered local tools."""
+from dataclasses import dataclass
+from enum import Enum
+from typing import Callable, Protocol
+
+
+class Status(str, Enum):
+    COMPLETED = "completed"
+    FAILED = "failed"
+    BUDGET_EXHAUSTED = "budget_exhausted"
+
+
+@dataclass(frozen=True)
+class Action:
+    tool: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Finish:
+    output: str
+
+
+@dataclass(frozen=True)
+class Observation:
+    tool: str
+    output: str
+
+
+@dataclass(frozen=True)
+class State:
+    goal: str
+    input_text: str
+    observations: tuple[Observation, ...] = ()
+
+
+@dataclass(frozen=True)
+class Result:
+    status: Status
+    state: State
+    output: str | None = None
+    error: str | None = None
+
+
+class Planner(Protocol):
+    def __call__(self, state: State) -> Action | Finish: ...
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    execute: Callable[[str], str]
+
+
+class ToolRegistry:
+    """Explicit allowlist; nothing is discovered or executed dynamically."""
+
+    def __init__(self, tools: tuple[Tool, ...]):
+        self._tools: dict[str, Tool] = {}
+        for tool in tools:
+            if not tool.name or tool.name in self._tools:
+                raise ValueError("Tool names must be nonempty and unique")
+            self._tools[tool.name] = tool
+
+    def call(self, action: Action) -> str:
+        if not isinstance(action.tool, str) or not isinstance(action.text, str):
+            raise ValueError("Tool name and input must be strings")
+        tool = self._tools.get(action.tool)
+        if tool is None:
+            raise ValueError("Unknown tool")
+        result = tool.execute(action.text)
+        if not isinstance(result, str):
+            raise TypeError("Tool output must be a string")
+        return result
+
+
+def run_agent(
+    goal: str,
+    input_text: str,
+    planner: Planner,
+    registry: ToolRegistry,
+    *,
+    max_steps: int = 5,
+) -> Result:
+    """Limit planner decisions (including Finish); no retries or side effects."""
+    if type(max_steps) is not int or not 1 <= max_steps <= 100:
+        raise ValueError("max_steps must be an integer from 1 to 100")
+    if not isinstance(goal, str) or not goal.strip() or not isinstance(input_text, str):
+        raise ValueError("A nonempty goal and string input are required")
+    state = State(goal, input_text)
+    for _ in range(max_steps):
+        try:
+            decision = planner(state)
+            if isinstance(decision, Finish):
+                if not isinstance(decision.output, str):
+                    raise ValueError("Finish output must be a string")
+                return Result(Status.COMPLETED, state, output=decision.output)
+            if not isinstance(decision, Action):
+                raise ValueError("Planner must return Action or Finish")
+            output = registry.call(decision)
+        except Exception as exc:
+            # Avoid exposing potentially sensitive exception text to callers.
+            return Result(Status.FAILED, state, error=f"Execution failed: {type(exc).__name__}")
+        state = State(goal, input_text, state.observations + (Observation(decision.tool, output),))
+    return Result(Status.BUDGET_EXHAUSTED, state, error="Decision budget exhausted")
