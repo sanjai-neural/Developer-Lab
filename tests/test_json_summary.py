@@ -30,3 +30,13 @@ class SummaryTests(unittest.TestCase):
             path.write_text("{", encoding="utf-8")
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(main([str(path)]), 1)
+
+    def test_nonstandard_constants(self):
+        for token in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(token=token), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "bad.json"
+                path.write_text('{"value": ' + token + '}', encoding="utf-8")
+                error = io.StringIO()
+                with contextlib.redirect_stderr(error):
+                    self.assertEqual(main([str(path)]), 1)
+                self.assertIn("Non-standard JSON constant", error.getvalue())
