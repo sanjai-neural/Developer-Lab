@@ -12,12 +12,17 @@ Convert a user goal into a small sequence of authorized tool calls, observe resu
 
 Data flow: CLI → planner → decision → allowlisted tool → observation → planner or finish. The engine owns the decision budget; the planner cannot change it. The current bound counts decisions, not wall time. Tools and planners are trusted synchronous Python functions; there is no sandbox or timeout yet. Never register untrusted code or tools that can modify files or contact external services in this milestone.
 
+## Milestone 2: model adapter and structured decisions
+- A provider-neutral `ModelAdapter` protocol receives an immutable request containing the current state and registered tool names.
+- `ModelPlanner` validates exact JSON Action/Finish schemas before passing decisions to the same bounded runtime.
+- A deterministic, per-run scripted adapter exercises the model path offline. The reference CLI remains available unchanged.
+- No live provider, external tools or network access is enabled. Connecting a remote model requires explicit review of what input and observations are sent. Model outputs are not trusted as permissions or evidence of success.
+
 ## Next milestones (proposed, not implemented)
-1. Model adapter interface with deterministic test doubles and schema-validation tests.
-2. Permission gate, policy classification and explicit human approval for consequential actions, before external tool integration.
-3. Cancellable tool execution, deadlines and bounded retries; ensure retry safety.
-4. Persistent scoped memory with retention and deletion controls.
-5. Task scheduling, audit logs and observability; avoid logging credentials.
-6. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
+1. Permission gate, policy classification and explicit human approval for consequential actions, before external tool integration.
+2. Cancellable tool execution, deadlines and bounded retries; ensure retry safety.
+3. Persistent scoped memory with retention and deletion controls.
+4. Task scheduling, audit logs and observability; avoid logging credentials.
+5. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
 
 Every milestone should be independently testable without paid credentials. No external actions are enabled by default. Record known limitations honestly and review changes before merging.

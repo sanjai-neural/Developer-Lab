@@ -62,6 +62,11 @@ class ToolRegistry:
                 raise ValueError("Tool names must be nonempty and unique")
             self._tools[tool.name] = tool
 
+    @property
+    def names(self) -> tuple[str, ...]:
+        """Expose only registered names, never executable tool objects."""
+        return tuple(self._tools)
+
     def call(self, action: Action) -> str:
         if not isinstance(action.tool, str) or not isinstance(action.text, str):
             raise ValueError("Tool name and input must be strings")
