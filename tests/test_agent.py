@@ -6,6 +6,7 @@ import unittest
 from agent.__main__ import main
 from agent.core import Action, Finish, Status, Tool, ToolRegistry, run_agent
 from agent.planner import local_registry, offline_planner
+from agent.permissions import ToolPermission
 
 
 class AgentTests(unittest.TestCase):
@@ -46,7 +47,7 @@ class AgentTests(unittest.TestCase):
     def test_tool_error_does_not_expose_details(self):
         def fail(text):
             raise RuntimeError("private detail")
-        registry = ToolRegistry((Tool("fail", fail),))
+        registry = ToolRegistry((Tool("fail", fail, ToolPermission.READ_ONLY),))
         result = run_agent("test", "", lambda state: Action("fail", ""), registry)
         self.assertEqual(result.status, Status.FAILED)
         self.assertNotIn("private detail", result.error)
@@ -60,7 +61,7 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAILED)
 
     def test_bad_tool_result(self):
-        result = run_agent("test", "", lambda state: Action("bad", ""), ToolRegistry((Tool("bad", len),)))
+        result = run_agent("test", "", lambda state: Action("bad", ""), ToolRegistry((Tool("bad", len, ToolPermission.READ_ONLY),)))
         self.assertEqual(result.status, Status.FAILED)
 
     def test_invalid_budget(self):

@@ -3,11 +3,18 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Protocol
 
+from agent.permissions import (
+    ApprovalCallback, ApprovalRequest, ApprovalRequiredError, PermissionDeniedError,
+    ToolPermission, require_permission,
+)
+
 
 class Status(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     BUDGET_EXHAUSTED = "budget_exhausted"
+    APPROVAL_REQUIRED = "approval_required"
+    PERMISSION_DENIED = "permission_denied"
 
 
 @dataclass(frozen=True)
@@ -50,16 +57,22 @@ class Planner(Protocol):
 class Tool:
     name: str
     execute: Callable[[str], str]
+    permission: ToolPermission = ToolPermission.DENY
 
 
 class ToolRegistry:
-    """Explicit allowlist; nothing is discovered or executed dynamically."""
+    """Explicit allowlist with a fail-closed permission check for each call."""
 
-    def __init__(self, tools: tuple[Tool, ...]):
+    def __init__(self, tools: tuple[Tool, ...], *, approval: ApprovalCallback | None = None):
+        if approval is not None and not callable(approval):
+            raise TypeError("Approval callback must be callable")
+        self._approval = approval
         self._tools: dict[str, Tool] = {}
         for tool in tools:
             if not tool.name or tool.name in self._tools:
                 raise ValueError("Tool names must be nonempty and unique")
+            if not isinstance(tool.permission, ToolPermission):
+                raise ValueError("Invalid tool permission")
             self._tools[tool.name] = tool
 
     @property
@@ -73,6 +86,7 @@ class ToolRegistry:
         tool = self._tools.get(action.tool)
         if tool is None:
             raise ValueError("Unknown tool")
+        require_permission(tool.permission, ApprovalRequest(action.tool, action.text), self._approval)
         result = tool.execute(action.text)
         if not isinstance(result, str):
             raise TypeError("Tool output must be a string")
@@ -87,7 +101,7 @@ def run_agent(
     *,
     max_steps: int = 5,
 ) -> Result:
-    """Limit planner decisions (including Finish); no retries or side effects."""
+    """Limit planner decisions (including Finish); never retry a tool call."""
     if type(max_steps) is not int or not 1 <= max_steps <= 100:
         raise ValueError("max_steps must be an integer from 1 to 100")
     if not isinstance(goal, str) or not goal.strip() or not isinstance(input_text, str):
@@ -103,6 +117,10 @@ def run_agent(
             if not isinstance(decision, Action):
                 raise ValueError("Planner must return Action or Finish")
             output = registry.call(decision)
+        except ApprovalRequiredError:
+            return Result(Status.APPROVAL_REQUIRED, state, error="Human approval required")
+        except PermissionDeniedError:
+            return Result(Status.PERMISSION_DENIED, state, error="Tool permission denied")
         except Exception as exc:
             # Avoid exposing potentially sensitive exception text to callers.
             return Result(Status.FAILED, state, error=f"Execution failed: {type(exc).__name__}")

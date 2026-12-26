@@ -1,5 +1,6 @@
 """Deterministic reference planner and local read-only text tools."""
 from agent.core import Action, Finish, State, Tool, ToolRegistry
+from agent.permissions import ToolPermission
 
 
 _GOALS = {
@@ -23,6 +24,6 @@ def offline_planner(state: State) -> Action | Finish:
 
 def local_registry() -> ToolRegistry:
     return ToolRegistry((
-        Tool("normalize_text", lambda text: " ".join(text.split())),
-        Tool("word_count", lambda text: str(len(text.split()))),
+        Tool("normalize_text", lambda text: " ".join(text.split()), ToolPermission.READ_ONLY),
+        Tool("word_count", lambda text: str(len(text.split())), ToolPermission.READ_ONLY),
     ))

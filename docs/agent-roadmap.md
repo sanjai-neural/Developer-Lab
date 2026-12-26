@@ -18,11 +18,16 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - A deterministic, per-run scripted adapter exercises the model path offline. The reference CLI remains available unchanged.
 - No live provider, external tools or network access is enabled. Connecting a remote model requires explicit review of what input and observations are sent. Model outputs are not trusted as permissions or evidence of success.
 
+## Milestone 3: tool permissions and human approval boundary
+- Tools are denied by default; trusted registration may explicitly classify a tool as read-only or approval-required.
+- The registry checks permissions before every invocation, including calls from a model or direct Python callers.
+- Approval-required calls receive an exact immutable request via a trusted host callback; missing, declined, malformed or failing approvals stop safely. Approval is never cached.
+- No external tools are shipped. Approval is a synchronous integration boundary, not an authenticated UI, persistent approval queue or sandbox. No automatic resume is supported yet.
+
 ## Next milestones (proposed, not implemented)
-1. Permission gate, policy classification and explicit human approval for consequential actions, before external tool integration.
-2. Cancellable tool execution, deadlines and bounded retries; ensure retry safety.
-3. Persistent scoped memory with retention and deletion controls.
-4. Task scheduling, audit logs and observability; avoid logging credentials.
-5. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
+1. Cancellable tool execution, deadlines and bounded retries; ensure retry safety.
+2. Persistent scoped memory with retention and deletion controls.
+3. Task scheduling, audit logs and observability; avoid logging credentials.
+4. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
 
 Every milestone should be independently testable without paid credentials. No external actions are enabled by default. Record known limitations honestly and review changes before merging.
