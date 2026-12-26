@@ -38,6 +38,7 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 
 ## Milestone 6: bounded short-term memory
 - A host-owned, volatile store provides bounded key/value records, deterministic eviction, explicit deletion and immutable snapshots.
+- The runtime accepts only explicitly supplied immutable snapshots, carries them through every planner decision, and defaults to empty memory. Model requests may contain the supplied context; memory is never authority or write access.
 - Separate instances do not share data; no automatic capture or disk/network storage is active.
 - Persistent scoped retention and deletion are separate future work.
 

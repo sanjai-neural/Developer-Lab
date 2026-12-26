@@ -1,10 +1,11 @@
 """Bounded planning and execution of explicitly registered local tools."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from time import monotonic
 from typing import Callable, Protocol
 
 from agent.execution import Clock, Deadline, ExecutionDeadlineError, ExecutionPolicy, TransientToolError
+from agent.memory import MemorySnapshot
 
 from agent.permissions import (
     ApprovalCallback, ApprovalRequest, ApprovalRequiredError, PermissionDeniedError,
@@ -43,6 +44,7 @@ class State:
     goal: str
     input_text: str
     observations: tuple[Observation, ...] = ()
+    memory: MemorySnapshot = MemorySnapshot()
 
 
 @dataclass(frozen=True)
@@ -123,13 +125,16 @@ def run_agent(
     max_steps: int = 5,
     policy: ExecutionPolicy = ExecutionPolicy(),
     clock: Clock = monotonic,
+    memory: MemorySnapshot = MemorySnapshot(),
 ) -> Result:
     """Bound planner decisions, cooperative deadlines and opt-in safe retries."""
     if type(max_steps) is not int or not 1 <= max_steps <= 100:
         raise ValueError("max_steps must be an integer from 1 to 100")
     if not isinstance(goal, str) or not goal.strip() or not isinstance(input_text, str):
         raise ValueError("A nonempty goal and string input are required")
-    state = State(goal, input_text)
+    if type(memory) is not MemorySnapshot:
+        raise ValueError("Memory must be a validated snapshot")
+    state = State(goal, input_text, memory=memory)
     deadline = Deadline.after(policy.run_timeout_seconds, clock)
     for _ in range(max_steps):
         try:
@@ -150,5 +155,5 @@ def run_agent(
         except Exception as exc:
             # Avoid exposing potentially sensitive exception text to callers.
             return Result(Status.FAILED, state, error=f"Execution failed: {type(exc).__name__}")
-        state = State(goal, input_text, state.observations + (Observation(decision.tool, output),))
+        state = replace(state, observations=state.observations + (Observation(decision.tool, output),))
     return Result(Status.BUDGET_EXHAUSTED, state, error="Decision budget exhausted")
