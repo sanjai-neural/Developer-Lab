@@ -9,6 +9,10 @@ P = ParamSpec("P")
 T = TypeVar("T")
 
 
+class TransientToolError(RuntimeError):
+    """Trusted tool explicitly reports a temporary error eligible for safe retry."""
+
+
 class ExecutionDeadlineError(TimeoutError):
     """A deadline was reached before or after a synchronous operation."""
 
@@ -17,11 +21,14 @@ class ExecutionDeadlineError(TimeoutError):
 class ExecutionPolicy:
     run_timeout_seconds: float = 30.0
     tool_timeout_seconds: float = 10.0
+    max_attempts: int = 1
 
     def __post_init__(self) -> None:
         for seconds in (self.run_timeout_seconds, self.tool_timeout_seconds):
             if type(seconds) not in (float, int) or not 0 < seconds <= 3600:
                 raise ValueError("Timeouts must be finite numbers greater than 0 and at most 3600")
+        if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= 3:
+            raise ValueError("max_attempts must be an integer from 1 to 3")
 
 
 @dataclass(frozen=True)

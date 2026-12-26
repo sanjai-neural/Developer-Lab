@@ -30,13 +30,14 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - The built-in CLI goals now use the same sequential planning engine and one shared goal catalog.
 - The same runtime still enforces the actual budget and permissions. No generated plans, branches, retries, or persistent resume are introduced.
 
-## Milestone 5: cooperative execution deadlines
+## Milestone 5: cooperative execution deadlines and bounded retries
 - A monotonic run deadline caps the per-call deadline; tool calls include the approval check. The CLI exposes both limits.
 - Before/after checks stop a run on expiration, never start a tool after a late approval, and do not treat a late return as a successful observation.
-- Trusted synchronous code is not interrupted or sandboxed; a timeout may occur only after a function returns. No external tools are added.
+- Retries are opt-in for explicitly retry-safe, read-only tools that raise a typed transient error. Cap attempts at three, share the call deadline and forbid retries of approval-required calls, timeouts and permanent errors.
+- Trusted synchronous code is not interrupted or sandboxed; a timeout may occur only after a function returns. No external tools are added. Immediate retries do not implement remote backoff.
 
 ## Next milestones (proposed, not implemented)
-1. Strict cancellation and bounded retries; ensure retry safety.
+1. Strict cancellation and transport timeouts before external integration.
 2. Persistent scoped memory with retention and deletion controls.
 3. Task scheduling, audit logs and observability; avoid logging credentials.
 4. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.

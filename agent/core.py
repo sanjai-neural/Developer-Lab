@@ -4,7 +4,7 @@ from enum import Enum
 from time import monotonic
 from typing import Callable, Protocol
 
-from agent.execution import Clock, Deadline, ExecutionDeadlineError, ExecutionPolicy
+from agent.execution import Clock, Deadline, ExecutionDeadlineError, ExecutionPolicy, TransientToolError
 
 from agent.permissions import (
     ApprovalCallback, ApprovalRequest, ApprovalRequiredError, PermissionDeniedError,
@@ -62,6 +62,7 @@ class Tool:
     name: str
     execute: Callable[[str], str]
     permission: ToolPermission = ToolPermission.DENY
+    retry_safe: bool = False
 
 
 class ToolRegistry:
@@ -77,6 +78,8 @@ class ToolRegistry:
                 raise ValueError("Tool names must be nonempty and unique")
             if not isinstance(tool.permission, ToolPermission):
                 raise ValueError("Invalid tool permission")
+            if type(tool.retry_safe) is not bool or (tool.retry_safe and tool.permission is not ToolPermission.READ_ONLY):
+                raise ValueError("Only explicitly read-only tools can be retry-safe")
             self._tools[tool.name] = tool
 
     @property
@@ -97,10 +100,18 @@ class ToolRegistry:
                          else Deadline.after(policy.tool_timeout_seconds))
         call_deadline.invoke(require_permission, tool.permission, ApprovalRequest(action.tool, action.text),
                              self._approval)
-        result = call_deadline.invoke(tool.execute, action.text)
-        if not isinstance(result, str):
-            raise TypeError("Tool output must be a string")
-        return result
+        attempts = policy.max_attempts if tool.retry_safe else 1
+        for attempt in range(attempts):
+            try:
+                result = call_deadline.invoke(tool.execute, action.text)
+            except TransientToolError:
+                if attempt + 1 == attempts:
+                    raise
+                continue
+            if not isinstance(result, str):
+                raise TypeError("Tool output must be a string")
+            return result
+        raise AssertionError("No tool attempt executed")
 
 
 def run_agent(
@@ -113,7 +124,7 @@ def run_agent(
     policy: ExecutionPolicy = ExecutionPolicy(),
     clock: Clock = monotonic,
 ) -> Result:
-    """Limit planner decisions and apply cooperative deadlines; never retry a tool call."""
+    """Bound planner decisions, cooperative deadlines and opt-in safe retries."""
     if type(max_steps) is not int or not 1 <= max_steps <= 100:
         raise ValueError("max_steps must be an integer from 1 to 100")
     if not isinstance(goal, str) or not goal.strip() or not isinstance(input_text, str):
