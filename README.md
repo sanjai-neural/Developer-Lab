@@ -44,8 +44,8 @@ generate or verify answers.
 
 No live provider is installed or enabled. The request contains user input and prior
 tool output, so connecting a remote adapter requires explicit data-sharing decisions.
-Adapters and registered tools are trusted synchronous code, not sandboxed; timeouts
-and payload-size limits remain future work.
+Adapters and registered tools are trusted synchronous code, not sandboxed; strict
+cancellation and payload-size limits remain future work.
 
 ## Tool permissions and human approvals
 
@@ -108,6 +108,27 @@ history; it does not independently verify tool outputs. Use the same registry
 for plan construction and execution. Validation does not grant permissions or
 increase the runtime budget. This is a trusted, linear offline plan; branching,
 model-generated plans, and persistent workflows are future milestones.
+
+## Execution deadlines
+
+The runtime uses monotonic cooperative deadlines: 30 seconds per run and
+10 seconds per tool call (including approval) by default. A tool's deadline
+cannot extend the run deadline. The CLI accepts `--timeout` and `--tool-timeout`
+in seconds; Python callers can supply `ExecutionPolicy`.
+
+```sh
+python3 -m agent "normalize and count" "a b" --timeout 5 --tool-timeout 2
+```
+
+The runtime checks before and after synchronous planner, approval and tool calls.
+If a deadline is reached, it stops with `timed_out`, discards any late result,
+and preserves earlier observations. A late approval cannot start a tool.
+**This is not hard cancellation:** an already-running synchronous function can
+continue until it returns (or hang indefinitely). A late tool may have performed
+its own side effects, so a timeout is not proof that nothing happened.
+No threads, subprocesses or background actions are started by the runtime.
+Strict cancellation and transport-level timeouts are prerequisites for external
+integrations.
 
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
