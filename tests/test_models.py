@@ -3,6 +3,7 @@ import unittest
 from agent.core import Action, Finish, Observation, State, Status, Tool, ToolRegistry, run_agent
 from agent.models import ModelPlanner, ModelRequest, ModelResponseError, ScriptedModel, parse_decision
 from agent.planner import local_registry
+from agent.permissions import ToolPermission
 
 
 class ModelTests(unittest.TestCase):
@@ -69,7 +70,7 @@ class ModelTests(unittest.TestCase):
             42,
         )
         calls = []
-        registry = ToolRegistry((Tool("test", lambda text: calls.append(text) or text),))
+        registry = ToolRegistry((Tool("test", lambda text: calls.append(text) or text, ToolPermission.READ_ONLY),))
         for response in responses:
             with self.subTest(response=response):
                 model = ScriptedModel((response,))

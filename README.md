@@ -44,8 +44,45 @@ generate or verify answers.
 
 No live provider is installed or enabled. The request contains user input and prior
 tool output, so connecting a remote adapter requires explicit data-sharing decisions.
-Adapters and registered tools are trusted synchronous code, not sandboxed; timeouts,
-approval gates, and payload-size limits remain future work.
+Adapters and registered tools are trusted synchronous code, not sandboxed; timeouts
+and payload-size limits remain future work.
+
+## Tool permissions and human approvals
+
+Registration alone does not grant execution permission. Each tool has a declared
+`ToolPermission`:
+
+| Permission | Behavior |
+| --- | --- |
+| `DENY` (default) | Never executes, even if an approver is supplied. |
+| `READ_ONLY` | Executes without a prompt; only for trusted, non-consequential local functions. |
+| `APPROVAL_REQUIRED` | Requires an explicit `True` from a trusted caller-supplied approval callback for each exact call. |
+
+The registry enforces this before invoking any tool, independently of the planner
+or model. A missing callback stops the run with `approval_required`; refusal or
+callback failure stops it with `permission_denied`. No automatic resume, retries,
+or blanket approvals are implemented. For example, a harmless simulated tool
+can demonstrate the approval boundary without modifying files or contacting a service:
+
+```python
+from agent.core import Action, Tool, ToolRegistry, run_agent
+from agent.permissions import ToolPermission
+
+registry = ToolRegistry((
+    Tool("demo", lambda text: "simulation only", ToolPermission.APPROVAL_REQUIRED),
+))
+result = run_agent("test", "", lambda state: Action("demo", "example"), registry)
+assert result.status.value == "approval_required"
+```
+
+A trusted host application may supply `ToolRegistry(..., approval=callback)`.
+The callback receives an immutable `ApprovalRequest(tool, text)` and must obtain
+the human's decision for that exact input; only the literal boolean `True` permits
+execution. Treat the input as untrusted and potentially sensitive; don't send it
+to a model or log it to get approval. The bundled CLI uses only local read-only
+text tools. No real file writes, network, or external actions are bundled.
+Classification and the callback are trusted configuration, not a sandbox or
+proof of human identity. Existing custom tools must explicitly declare a permission.
 
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
