@@ -11,7 +11,7 @@ python3 -m agent "normalize and count" "  hello   world  "
 python3 -m unittest discover -s tests -v
 ```
 
-The example runs two allowlisted text tools and returns JSON containing a final word count of 2. The reference planner recognizes only three explicit goals: `count words`, `normalize text`, and `normalize and count`. This milestone is deterministic; it does not yet use an LLM.
+The example runs two allowlisted text tools and returns JSON containing a final word count of 2. The reference planner routes through validated sequential plans and recognizes only three explicit goals: `count words`, `normalize text`, and `normalize and count`. This milestone is deterministic; it does not yet use an LLM.
 
 The loop consumes one decision per tool call or finish, stops when the configured decision budget is exhausted, and returns a structured result on failure. The bundled tools are local and side-effect-free.
 
@@ -83,6 +83,31 @@ to a model or log it to get approval. The bundled CLI uses only local read-only
 text tools. No real file writes, network, or external actions are bundled.
 Classification and the callback are trusted configuration, not a sandbox or
 proof of human identity. Existing custom tools must explicitly declare a permission.
+
+## Validated sequential planning
+
+Trusted Python callers can build a reusable plan of registered tool names, without
+writing custom decision logic:
+
+```python
+from agent.core import run_agent
+from agent.planner import local_registry
+from agent.planning import SequentialPlanner
+
+registry = local_registry()
+planner = SequentialPlanner("clean text", ("normalize_text", "word_count"), registry)
+result = run_agent("clean text", "  one   two ", planner, registry,
+                   max_steps=planner.required_decisions)
+assert result.output == "2"
+```
+
+Plans validate every tool name before execution and accept 1–99 ordered steps.
+Each step consumes the previous output (or the initial input), and completion
+consumes one additional decision. The planner refuses inconsistent goal or tool
+history; it does not independently verify tool outputs. Use the same registry
+for plan construction and execution. Validation does not grant permissions or
+increase the runtime budget. This is a trusted, linear offline plan; branching,
+model-generated plans, and persistent workflows are future milestones.
 
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 

@@ -24,6 +24,12 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - Approval-required calls receive an exact immutable request via a trusted host callback; missing, declined, malformed or failing approvals stop safely. Approval is never cached.
 - No external tools are shipped. Approval is a synchronous integration boundary, not an authenticated UI, persistent approval queue or sandbox. No automatic resume is supported yet.
 
+## Milestone 4: validated sequential planning
+- Trusted callers can construct immutable linear plans with 1–99 known tool names and calculate the required decision budget.
+- Every tool name is checked before execution, and each subsequent decision validates the observation history against the expected plan prefix.
+- The built-in CLI goals now use the same sequential planning engine and one shared goal catalog.
+- The same runtime still enforces the actual budget and permissions. No generated plans, branches, retries, or persistent resume are introduced.
+
 ## Next milestones (proposed, not implemented)
 1. Cancellable tool execution, deadlines and bounded retries; ensure retry safety.
 2. Persistent scoped memory with retention and deletion controls.
