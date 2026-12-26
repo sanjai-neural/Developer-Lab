@@ -10,7 +10,7 @@ Convert a user goal into a small sequence of authorized tool calls, observe resu
 - Finite decision budget, unknown-tool rejection and structured failures.
 - CLI and unit tests, including budget exhaustion and invalid decisions.
 
-Data flow: CLI → planner → decision → allowlisted tool → observation → planner or finish. The engine owns the decision budget; the planner cannot change it. The current bound counts decisions, not wall time. Tools and planners are trusted synchronous Python functions; there is no sandbox or timeout yet. Never register untrusted code or tools that can modify files or contact external services in this milestone.
+Data flow: CLI → planner → decision → allowlisted tool → observation → planner or finish. The engine owns the decision budget; the planner cannot change it. At milestone 1, the bound counted decisions, not wall time. Tools and planners were trusted synchronous Python functions without a sandbox or timeout. Never register untrusted code or tools that can modify files or contact external services in this milestone.
 
 ## Milestone 2: model adapter and structured decisions
 - A provider-neutral `ModelAdapter` protocol receives an immutable request containing the current state and registered tool names.
@@ -30,8 +30,14 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - The built-in CLI goals now use the same sequential planning engine and one shared goal catalog.
 - The same runtime still enforces the actual budget and permissions. No generated plans, branches, retries, or persistent resume are introduced.
 
+## Milestone 5: cooperative execution deadlines and bounded retries
+- A monotonic run deadline caps the per-call deadline; tool calls include the approval check. The CLI exposes both limits.
+- Before/after checks stop a run on expiration, never start a tool after a late approval, and do not treat a late return as a successful observation.
+- Retries are opt-in for explicitly retry-safe, read-only tools that raise a typed transient error. Cap attempts at three, share the call deadline and forbid retries of approval-required calls, timeouts and permanent errors.
+- Trusted synchronous code is not interrupted or sandboxed; a timeout may occur only after a function returns. No external tools are added. Immediate retries do not implement remote backoff.
+
 ## Next milestones (proposed, not implemented)
-1. Cancellable tool execution, deadlines and bounded retries; ensure retry safety.
+1. Strict cancellation and transport timeouts before external integration.
 2. Persistent scoped memory with retention and deletion controls.
 3. Task scheduling, audit logs and observability; avoid logging credentials.
 4. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.

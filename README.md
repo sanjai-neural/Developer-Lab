@@ -44,8 +44,8 @@ generate or verify answers.
 
 No live provider is installed or enabled. The request contains user input and prior
 tool output, so connecting a remote adapter requires explicit data-sharing decisions.
-Adapters and registered tools are trusted synchronous code, not sandboxed; timeouts
-and payload-size limits remain future work.
+Adapters and registered tools are trusted synchronous code, not sandboxed; strict
+cancellation and payload-size limits remain future work.
 
 ## Tool permissions and human approvals
 
@@ -60,8 +60,8 @@ Registration alone does not grant execution permission. Each tool has a declared
 
 The registry enforces this before invoking any tool, independently of the planner
 or model. A missing callback stops the run with `approval_required`; refusal or
-callback failure stops it with `permission_denied`. No automatic resume, retries,
-or blanket approvals are implemented. For example, a harmless simulated tool
+callback failure stops it with `permission_denied`. Approval-required calls are never automatically retried or resumed, and blanket
+approvals are not implemented. For example, a harmless simulated tool
 can demonstrate the approval boundary without modifying files or contacting a service:
 
 ```python
@@ -108,6 +108,39 @@ history; it does not independently verify tool outputs. Use the same registry
 for plan construction and execution. Validation does not grant permissions or
 increase the runtime budget. This is a trusted, linear offline plan; branching,
 model-generated plans, and persistent workflows are future milestones.
+
+## Execution deadlines
+
+The runtime uses monotonic cooperative deadlines: 30 seconds per run and
+10 seconds per tool call (including approval) by default. A tool's deadline
+cannot extend the run deadline. The CLI accepts `--timeout` and `--tool-timeout`
+in seconds; Python callers can supply `ExecutionPolicy`.
+
+```sh
+python3 -m agent "normalize and count" "a b" --timeout 5 --tool-timeout 2
+```
+
+The runtime checks before and after synchronous planner, approval and tool calls.
+If a deadline is reached, it stops with `timed_out`, discards any late result,
+and preserves earlier observations. A late approval cannot start a tool.
+**This is not hard cancellation:** an already-running synchronous function can
+continue until it returns (or hang indefinitely). A late tool may have performed
+its own side effects, so a timeout is not proof that nothing happened.
+No threads, subprocesses or background actions are started by the runtime.
+Strict cancellation and transport-level timeouts are prerequisites for external
+integrations.
+
+### Safe retries
+
+Retries are off by default. A trusted host may configure
+`ExecutionPolicy(max_attempts=2)` (1–3 total attempts) and explicitly mark a
+read-only tool `retry_safe=True`. Only a tool-raised `TransientToolError` is
+eligible. All retries share the original call deadline and one planner decision;
+no extra observation is produced for failed attempts. Approval-required tools,
+timeouts, malformed outputs and other errors are never retried. Retry-safe
+classification is trusted configuration for repeatable local functions, not a
+proof of idempotence. Retries are immediate and do not implement remote rate-limit
+backoff; do not use them for external services yet.
 
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
