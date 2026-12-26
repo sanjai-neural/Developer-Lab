@@ -27,6 +27,7 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 ## Milestone 4: validated sequential planning
 - Trusted callers can construct immutable linear plans with 1–99 known tool names and calculate the required decision budget.
 - Every tool name is checked before execution, and each subsequent decision validates the observation history against the expected plan prefix.
+- The built-in CLI goals now use the same sequential planning engine and one shared goal catalog.
 - The same runtime still enforces the actual budget and permissions. No generated plans, branches, retries, or persistent resume are introduced.
 
 ## Next milestones (proposed, not implemented)

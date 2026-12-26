@@ -11,7 +11,7 @@ python3 -m agent "normalize and count" "  hello   world  "
 python3 -m unittest discover -s tests -v
 ```
 
-The example runs two allowlisted text tools and returns JSON containing a final word count of 2. The reference planner recognizes only three explicit goals: `count words`, `normalize text`, and `normalize and count`. This milestone is deterministic; it does not yet use an LLM.
+The example runs two allowlisted text tools and returns JSON containing a final word count of 2. The reference planner routes through validated sequential plans and recognizes only three explicit goals: `count words`, `normalize text`, and `normalize and count`. This milestone is deterministic; it does not yet use an LLM.
 
 The loop consumes one decision per tool call or finish, stops when the configured decision budget is exhausted, and returns a structured result on failure. The bundled tools are local and side-effect-free.
 

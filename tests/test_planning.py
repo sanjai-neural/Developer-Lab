@@ -3,7 +3,7 @@ import unittest
 from agent.core import Action, Finish, Observation, State, Status, Tool, ToolRegistry, run_agent
 from agent.permissions import ToolPermission
 from agent.planning import PlanError, SequentialPlanner
-from agent.planner import local_registry
+from agent.planner import OFFLINE_GOALS, local_registry, offline_planner
 
 
 class PlanningTests(unittest.TestCase):
@@ -90,3 +90,16 @@ class PlanningTests(unittest.TestCase):
         result = run_agent("test", "x", planner, ToolRegistry(()))
         self.assertEqual(result.status, Status.FAILED)
         self.assertEqual(result.state.observations, ())
+
+    def test_reference_policy_uses_validated_plans(self):
+        self.assertEqual(OFFLINE_GOALS, ("count words", "normalize text", "normalize and count"))
+        with self.assertRaises(PlanError):
+            offline_planner(State("normalize and count", "", (Observation("word_count", "0"),)))
+
+    def test_reference_goals_are_all_executable(self):
+        for goal, expected in (("count words", "2"), ("normalize text", "one two"),
+                               ("normalize and count", "2")):
+            with self.subTest(goal=goal):
+                result = run_agent(goal, "  one   two ", offline_planner, local_registry())
+                self.assertEqual(result.status, Status.COMPLETED)
+                self.assertEqual(result.output, expected)
