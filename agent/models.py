@@ -8,7 +8,7 @@ from agent.core import Action, Finish, State, ToolRegistry
 
 @dataclass(frozen=True)
 class ModelRequest:
-    """Only the current state and registered tool names are shared with a model."""
+    """Current state (including explicitly supplied memory) and tool names."""
 
     state: State
     tool_names: tuple[str, ...]

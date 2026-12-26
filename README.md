@@ -42,8 +42,9 @@ fields, non-string values and unregistered tools fail closed. A fresh scripted m
 is needed for each independent run. Scripts simulate model responses; they do not
 generate or verify answers.
 
-No live provider is installed or enabled. The request contains user input and prior
-tool output, so connecting a remote adapter requires explicit data-sharing decisions.
+No live provider is installed or enabled. The request contains user input, prior
+tool output, and any explicitly supplied memory, so connecting a remote adapter
+requires explicit data-sharing decisions.
 Adapters and registered tools are trusted synchronous code, not sandboxed; strict
 cancellation and payload-size limits remain future work.
 
@@ -141,6 +142,42 @@ timeouts, malformed outputs and other errors are never retried. Retry-safe
 classification is trusted configuration for repeatable local functions, not a
 proof of idempotence. Retries are immediate and do not implement remote rate-limit
 backoff; do not use them for external services yet.
+
+## Bounded session memory
+
+A host can create one `InMemoryStore` per session, explicitly store small
+key/value records, delete records, clear the store, and create immutable
+`MemorySnapshot` copies. The default capacity is 32 entries (maximum 128);
+keys are limited to 64 characters and values to 4096 characters. The least
+recently written record is evicted when full. Updates refresh write order,
+reads do not.
+
+A host can optionally supply a snapshot to `run_agent(..., memory=snapshot)`.
+The snapshot is read-only context in every planner decision, including model
+requests. It stays fixed during the run; the live store is never handed to the
+planner. The default is empty and no memory writes are exposed as model actions.
+
+```python
+from agent.core import Finish, run_agent
+from agent.memory import InMemoryStore
+from agent.planner import local_registry
+
+store = InMemoryStore()
+store.put("style", "brief")
+result = run_agent("select style", "", lambda state: Finish(state.memory.get("style") or "default"),
+                   local_registry(), memory=store.snapshot())
+assert result.output == "brief"
+```
+
+Only provide memory that is appropriate for the selected planner or model. Context
+is data, not authorization, and the model may repeat it in an output. The CLI
+continues to start with empty memory; no automatic persistence is enabled.
+
+Memory is volatile and never automatically captures user input or tool results.
+It has no global store, disk persistence, authentication, or built-in concurrent
+access protection. Use separate stores for separate sessions; previously handed-out
+snapshots cannot be revoked by deleting a record from the store. Avoid storing
+secrets or confidential data.
 
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
