@@ -84,6 +84,31 @@ text tools. No real file writes, network, or external actions are bundled.
 Classification and the callback are trusted configuration, not a sandbox or
 proof of human identity. Existing custom tools must explicitly declare a permission.
 
+## Validated sequential planning
+
+Trusted Python callers can build a reusable plan of registered tool names, without
+writing custom decision logic:
+
+```python
+from agent.core import run_agent
+from agent.planner import local_registry
+from agent.planning import SequentialPlanner
+
+registry = local_registry()
+planner = SequentialPlanner("clean text", ("normalize_text", "word_count"), registry)
+result = run_agent("clean text", "  one   two ", planner, registry,
+                   max_steps=planner.required_decisions)
+assert result.output == "2"
+```
+
+Plans validate every tool name before execution and accept 1–99 ordered steps.
+Each step consumes the previous output (or the initial input), and completion
+consumes one additional decision. The planner refuses inconsistent goal or tool
+history; it does not independently verify tool outputs. Use the same registry
+for plan construction and execution. Validation does not grant permissions or
+increase the runtime budget. This is a trusted, linear offline plan; branching,
+model-generated plans, and persistent workflows are future milestones.
+
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
 Contributions follow [AGENTS.md](AGENTS.md). AI-assisted changes are proposed on branches for human review.
