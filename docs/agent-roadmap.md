@@ -36,6 +36,11 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - Retries are opt-in for explicitly retry-safe, read-only tools that raise a typed transient error. Cap attempts at three, share the call deadline and forbid retries of approval-required calls, timeouts and permanent errors.
 - Trusted synchronous code is not interrupted or sandboxed; a timeout may occur only after a function returns. No external tools are added. Immediate retries do not implement remote backoff.
 
+## Milestone 6: bounded short-term memory
+- A host-owned, volatile store provides bounded key/value records, deterministic eviction, explicit deletion and immutable snapshots.
+- Separate instances do not share data; no automatic capture or disk/network storage is active.
+- Persistent scoped retention and deletion are separate future work.
+
 ## Next milestones (proposed, not implemented)
 1. Strict cancellation and transport timeouts before external integration.
 2. Persistent scoped memory with retention and deletion controls.

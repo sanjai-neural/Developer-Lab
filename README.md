@@ -142,6 +142,21 @@ classification is trusted configuration for repeatable local functions, not a
 proof of idempotence. Retries are immediate and do not implement remote rate-limit
 backoff; do not use them for external services yet.
 
+## Bounded session memory
+
+A host can create one `InMemoryStore` per session, explicitly store small
+key/value records, delete records, clear the store, and create immutable
+`MemorySnapshot` copies. The default capacity is 32 entries (maximum 128);
+keys are limited to 64 characters and values to 4096 characters. The least
+recently written record is evicted when full. Updates refresh write order,
+reads do not.
+
+Memory is volatile and never automatically captures user input or tool results.
+It has no global store, disk persistence, authentication, or built-in concurrent
+access protection. Use separate stores for separate sessions; previously handed-out
+snapshots cannot be revoked by deleting a record from the store. Avoid storing
+secrets or confidential data.
+
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
 Contributions follow [AGENTS.md](AGENTS.md). AI-assisted changes are proposed on branches for human review.
