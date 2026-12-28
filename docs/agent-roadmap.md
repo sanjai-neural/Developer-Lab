@@ -40,12 +40,16 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - A host-owned, volatile store provides bounded key/value records, deterministic eviction, explicit deletion and immutable snapshots.
 - The runtime accepts only explicitly supplied immutable snapshots, carries them through every planner decision, and defaults to empty memory. Model requests may contain the supplied context; memory is never authority or write access.
 - Separate instances do not share data; no automatic capture or disk/network storage is active.
-- Persistent scoped retention and deletion are separate future work.
+- Persistent scoped retention and deletion are covered by the following milestone.
+
+## Milestone 7: optional SQLite persistent memory
+- A trusted host explicitly selects a local database and scope. Store operations use parameterized SQL and transactions, with capacity eviction and persisted per-write expiry.
+- Reopen across process boundaries using the existing memory snapshot interface. Default retention is 24 hours; snapshot/put remove expired records, and explicit purge/delete/clear are scoped.
+- No automatic persistence, model writes, credentials, background worker, encryption, or authenticated tenant boundary. Idle scopes require host cleanup and database files must be protected locally.
 
 ## Next milestones (proposed, not implemented)
 1. Strict cancellation and transport timeouts before external integration.
-2. Persistent scoped memory with retention and deletion controls.
-3. Task scheduling, audit logs and observability; avoid logging credentials.
-4. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
+2. Workflows, task scheduling, audit logs and observability; avoid logging credentials.
+3. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
 
 Every milestone should be independently testable without paid credentials. No external actions are enabled by default. Record known limitations honestly and review changes before merging.

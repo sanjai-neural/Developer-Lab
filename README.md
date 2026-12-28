@@ -179,6 +179,49 @@ access protection. Use separate stores for separate sessions; previously handed-
 snapshots cannot be revoked by deleting a record from the store. Avoid storing
 secrets or confidential data.
 
+## Optional persistent memory
+
+`SQLiteMemoryStore` implements the same host-owned memory interface using
+Python's standard library. It is not enabled by the CLI or by default. Supply
+a dedicated local database path in a private directory and a host-assigned
+scope; each operation addresses only that scope. The database is created
+only when the host explicitly constructs the store.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from agent.core import Finish, run_agent
+from agent.persistent_memory import SQLiteMemoryStore
+from agent.planner import local_registry
+
+with TemporaryDirectory() as directory:  # synthetic demonstration only
+    path = Path(directory) / "memory.sqlite3"
+    SQLiteMemoryStore(path, "demo").put("style", "brief")
+    store = SQLiteMemoryStore(path, "demo")
+    result = run_agent("choose style", "", lambda state: Finish(state.memory.get("style") or "default"),
+                       local_registry(), memory=store.snapshot())
+    assert result.output == "brief"
+    store.clear()
+```
+
+The default capacity is 32 entries per scope (1–128), and the default write
+retention is 24 hours (configurable from 1 second to 30 days). Each put
+refreshes the record's expiration and write order. Reopening does not extend
+existing expiry. Snapshot and put clean up expired records and enforce the
+configured capacity; reopening with a smaller capacity can evict older records.
+Delete removes a live key, clear removes the scope's records, and
+`purge_expired()` explicitly removes expired rows in the current scope.
+Expiry is evaluated using the host's wall clock. Idle scopes require host-driven
+cleanup; there is no background service.
+
+Scopes are logical namespaces, **not authentication or access control**. The host
+must authorize scope and path selection and protect the plaintext database with
+filesystem permissions, and use trusted local paths. Do not persist secrets or
+confidential data. Deleting rows is not cryptographic erasure; journals, backups,
+old snapshots and filesystem copies may still contain data. The repository ignores
+common SQLite database filenames, but never commit real memory databases.
+
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 
 Contributions follow [AGENTS.md](AGENTS.md). AI-assisted changes are proposed on branches for human review.
