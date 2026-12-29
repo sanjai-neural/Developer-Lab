@@ -107,8 +107,9 @@ Each step consumes the previous output (or the initial input), and completion
 consumes one additional decision. The planner refuses inconsistent goal or tool
 history; it does not independently verify tool outputs. Use the same registry
 for plan construction and execution. Validation does not grant permissions or
-increase the runtime budget. This is a trusted, linear offline plan; branching,
-model-generated plans, and persistent workflows are future milestones.
+increase the runtime budget. This is a trusted, linear offline plan; see the
+named workflow planner below for branching data dependencies. Model-generated
+plans and persistent workflow execution remain future work.
 
 ## Execution deadlines
 
@@ -221,6 +222,74 @@ filesystem permissions, and use trusted local paths. Do not persist secrets or
 confidential data. Deleting rows is not cryptographic erasure; journals, backups,
 old snapshots and filesystem copies may still contain data. The repository ignores
 common SQLite database filenames, but never commit real memory databases.
+
+## Named data-flow workflows
+
+A trusted Python host can define a reusable workflow using immutable named steps.
+Unlike a sequential plan, a step may read the initial input or explicitly refer
+to earlier step outputs, and a final reporting step can combine several results.
+Input bindings are data only: no expression evaluation, dynamic imports, shell
+commands or template expansion.
+
+The following offline workflow normalizes a note, computes its word count and
+uppercases the cleaned text on separate branches, then returns a JSON report:
+
+```python
+import json
+
+from agent.core import Tool, ToolRegistry, run_agent
+from agent.permissions import ToolPermission
+from agent.workflows import WorkflowPlanner, WorkflowStep
+
+def render_report(text: str) -> str:
+    values = json.loads(text)
+    return json.dumps({
+        "normalized": values["clean"],
+        "word_count": int(values["count"]),
+        "uppercase": values["upper"],
+    })
+
+registry = ToolRegistry((
+    Tool("normalize", lambda text: " ".join(text.split()), ToolPermission.READ_ONLY),
+    Tool("word_count", lambda text: str(len(text.split())), ToolPermission.READ_ONLY),
+    Tool("uppercase", str.upper, ToolPermission.READ_ONLY),
+    Tool("report", render_report, ToolPermission.READ_ONLY),
+))
+workflow = WorkflowPlanner("note report", (
+    WorkflowStep("clean", "normalize"),
+    WorkflowStep("count", "word_count", ("clean",)),
+    WorkflowStep("upper", "uppercase", ("clean",)),
+    WorkflowStep("report", "report", ("clean", "count", "upper")),
+), registry)
+result = run_agent("note report", "  hello   world ", workflow, registry,
+                   max_steps=workflow.required_decisions)
+assert json.loads(result.output) == {
+    "normalized": "hello world", "word_count": 2, "uppercase": "HELLO WORLD",
+}
+```
+
+- A step ID is a case-sensitive ASCII identifier (1–64 characters, beginning
+  with a letter, then letters, digits, underscore or hyphen). Tool names must
+  already be registered. `$input` is reserved for the initial input.
+- One source supplies its raw string. Multiple distinct sources supply a compact
+  JSON object with source IDs as keys and string values, in declared source order.
+- Declare steps in dependency order. Missing, forward and cyclic references,
+  duplicate step IDs or sources, and steps unused by the final result are rejected
+  before any tool call. A workflow needs 1–99 steps.
+- The final step supplies the result; its `Finish` consumes one additional
+  decision. Use the same registry for validation and execution. Runtime
+  permissions, approvals, budgets, cooperative deadlines and safe retries
+  are unchanged; a failed step stops the run and later steps do not execute.
+- Plans can be reused for fresh runs with different input. Tool observations
+  are associated with step IDs by position, after checking the tool history.
+  They are not independent proof of the tool's output or a durable checkpoint.
+
+This is a serial dependency graph, not a parallel scheduler or a persisted
+execution engine. The Python API is explicit; the CLI goals remain unchanged.
+No model-generated workflow, conditional branching, automatic resume, new
+external actions or payload-size guarantees are introduced. A host must
+choose trusted tools and data bindings, and treat tool outputs as potentially
+sensitive data. Only the final result and existing observations are returned.
 
 See [product roadmap](docs/agent-roadmap.md) for architecture, boundaries and upcoming milestones. The earlier JSON inspection helper is retained as a potential tool adapter; it is not registered by default.
 

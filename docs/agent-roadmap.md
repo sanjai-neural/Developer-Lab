@@ -47,9 +47,15 @@ Data flow: CLI → planner → decision → allowlisted tool → observation →
 - Reopen across process boundaries using the existing memory snapshot interface. Default retention is 24 hours; snapshot/put remove expired records, and explicit purge/delete/clear are scoped.
 - No automatic persistence, model writes, credentials, background worker, encryption, or authenticated tenant boundary. Idle scopes require host cleanup and database files must be protected locally.
 
+## Milestone 8: named data-flow workflows
+- Immutable host-defined steps with unique IDs reference the initial input or named earlier outputs. Multi-source joins serialize a JSON object of string values; single-source inputs remain raw strings.
+- Validate all tools and dependencies before the first call. Declared order rules out cycles and forward references; every step must contribute to the final result. Cap the graph at 99 steps plus Finish.
+- A reusable planner maps observations to step IDs by position and checks the observed tool prefix. The existing runtime remains responsible for permissions, approval, deadlines, safe retries and decision budgets.
+- Execution is serial and stops on failure. No dynamic workflow generation, data evaluation, persistence, parallelism, scheduling or external tools are introduced.
+
 ## Next milestones (proposed, not implemented)
 1. Strict cancellation and transport timeouts before external integration.
-2. Workflows, task scheduling, audit logs and observability; avoid logging credentials.
+2. Task scheduling, audit logs and observability; avoid logging credentials.
 3. Safe integrations with narrow scopes, realistic workflows and evaluation of success, failures and permissions.
 
 Every milestone should be independently testable without paid credentials. No external actions are enabled by default. Record known limitations honestly and review changes before merging.
