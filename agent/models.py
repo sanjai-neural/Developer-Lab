@@ -6,6 +6,11 @@ from typing import Protocol
 from agent.core import Action, Finish, State, ToolRegistry
 
 
+MAX_MODEL_RESPONSE_BYTES = 512 * 1024
+MAX_DECISION_TEXT_BYTES = 64 * 1024
+MAX_TOOL_NAME_BYTES = 256
+
+
 @dataclass(frozen=True)
 class ModelRequest:
     """Current state (including explicitly supplied memory) and tool names."""
@@ -36,10 +41,25 @@ def _reject_constant(value):
     raise ModelResponseError("Nonstandard JSON constant")
 
 
+def _bounded_utf8(value: str, limit: int) -> None:
+    """Reject oversized or invalid Unicode without including the input in errors."""
+    if type(value) is not str:
+        raise ModelResponseError("Decision fields must be text")
+    # Every valid Unicode code point uses at least one UTF-8 byte. Avoid an
+    # unbounded encoded copy for a string already known to exceed the limit.
+    if len(value) > limit:
+        raise ModelResponseError("Decision exceeds byte limit")
+    try:
+        size = len(value.encode("utf-8", errors="strict"))
+    except UnicodeError:
+        raise ModelResponseError("Decision is not valid UTF-8 text") from None
+    if size > limit:
+        raise ModelResponseError("Decision exceeds byte limit")
+
+
 def parse_decision(response: str, tool_names: tuple[str, ...]) -> Action | Finish:
-    """Accept only one exact, string-valued action or finish object."""
-    if not isinstance(response, str):
-        raise ModelResponseError("Decision must be JSON text")
+    """Accept only one bounded, exact, string-valued action or finish object."""
+    _bounded_utf8(response, MAX_MODEL_RESPONSE_BYTES)
     try:
         value = json.loads(response, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
     except (ValueError, RecursionError):
@@ -49,14 +69,15 @@ def parse_decision(response: str, tool_names: tuple[str, ...]) -> Action | Finis
     if value.get("type") == "action":
         if set(value) != {"type", "tool", "text"}:
             raise ModelResponseError("Invalid action fields")
-        if not isinstance(value["tool"], str) or not isinstance(value["text"], str):
-            raise ModelResponseError("Action fields must be strings")
+        _bounded_utf8(value["tool"], MAX_TOOL_NAME_BYTES)
+        _bounded_utf8(value["text"], MAX_DECISION_TEXT_BYTES)
         if value["tool"] not in tool_names:
             raise ModelResponseError("Tool is not registered")
         return Action(value["tool"], value["text"])
     if value.get("type") == "finish":
-        if set(value) != {"type", "output"} or not isinstance(value["output"], str):
+        if set(value) != {"type", "output"}:
             raise ModelResponseError("Invalid finish fields")
+        _bounded_utf8(value["output"], MAX_DECISION_TEXT_BYTES)
         return Finish(value["output"])
     raise ModelResponseError("Unknown decision type")
 
